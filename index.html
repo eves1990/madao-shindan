@@ -12,10 +12,10 @@
     font-family: "MS Gothic", "Osaka-Mono", monospace; user-select: none; touch-action: manipulation;
   }
   .shell {
-    width: min(96vw, 480px, 64vh); background: #c9c6bd; border-radius: 14px 14px 60px 14px;
-    padding: 18px 18px 26px; box-shadow: inset -6px -8px 0 #a5a299, inset 4px 4px 0 #e2dfd6, 0 12px 30px #0008;
+    width: min(98vw, 620px, calc((100vh - 270px) * 1.1)); background: #c9c6bd; border-radius: 14px 14px 60px 14px;
+    padding: 14px 14px 22px; box-shadow: inset -6px -8px 0 #a5a299, inset 4px 4px 0 #e2dfd6, 0 12px 30px #0008;
   }
-  .bezel { background: #5d5f6e; border-radius: 10px 10px 36px 10px; padding: 16px 20px 14px; }
+  .bezel { background: #5d5f6e; border-radius: 10px 10px 36px 10px; padding: 14px 14px 12px; }
   .bezel small { display: block; color: #c9c6bd; font-size: 9px; letter-spacing: 2px; text-align: center; margin-bottom: 8px; }
   canvas { display: block; width: 100%; image-rendering: pixelated; image-rendering: crisp-edges; background: #9bbc0f; border: 3px solid #333; }
   .logo { color: #2d2f7a; font-weight: bold; font-style: italic; font-size: 17px; margin: 10px 4px 14px; letter-spacing: 1px; }
@@ -36,20 +36,14 @@
   .mini button { display: block; width: 54px; height: 13px; border-radius: 8px; border: 0; background: #77757c; margin: 0 auto 4px; transform: rotate(-22deg); }
   button { cursor: pointer; }
   .wrap { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; }
-  .share { width: min(96vw, 480px); background: #9bbc0f; border: 4px solid #0f380f; outline: 3px solid #9bbc0f; color: #0f380f;
-    padding: 12px 14px 14px; font-weight: bold; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-  .share[hidden] { display: none; }
-  .share p { margin: 0; font-size: 16px; letter-spacing: 2px; }
-  .share label { font-size: 13px; display: flex; gap: 8px; align-items: center; }
-  .share input { font: bold 16px "MS Gothic", "Osaka-Mono", monospace; width: 11em; padding: 6px 8px; background: #8bac0f; color: #0f380f;
-    border: 3px solid #0f380f; border-radius: 0; user-select: text; -webkit-user-select: text; }
-  .share input::placeholder { color: #306230; }
-  .share img { width: min(100%, 360px); border: 3px solid #0f380f; display: block; }
-  .btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  .btns button, .btns a { font: bold 14px "MS Gothic", "Osaka-Mono", monospace; background: #0f380f; color: #9bbc0f; border: 0; padding: 10px 14px;
-    text-decoration: none; box-shadow: 3px 3px 0 #306230; }
-  .btns button:active, .btns a:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #306230; }
-  .share small { font-size: 12px; min-height: 1em; font-weight: normal; }
+  .screen { position: relative; }
+  .nameBox { position: absolute; inset: 3px; background: #9bbc0f; color: #0f380f; font-weight: bold; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; font-size: 16px; }
+  .nameBox[hidden] { display: none; }
+  .nameBox input { font: bold 18px "MS Gothic", "Osaka-Mono", monospace; width: 11em; max-width: 80%; padding: 8px; background: #8bac0f; color: #0f380f;
+    border: 3px solid #0f380f; border-radius: 0; user-select: text; -webkit-user-select: text; text-align: center; }
+  .nameBox input::placeholder { color: #306230; }
+  .nameBox button { font: bold 16px "MS Gothic", "Osaka-Mono", monospace; background: #0f380f; color: #9bbc0f; border: 0; padding: 10px 28px; box-shadow: 3px 3px 0 #306230; }
 </style>
 </head>
 <body>
@@ -57,7 +51,15 @@
 <div class="shell">
   <div class="bezel">
     <small>DOT MATRIX DAME-OTONA CHECKER</small>
-    <canvas id="lcd" width="320" height="288"></canvas>
+    <div class="screen">
+      <canvas id="lcd" width="320" height="288"></canvas>
+      <div class="nameBox" id="nameBox" hidden>
+        <div>なまえ（10文字まで）</div>
+        <input id="nm" maxlength="10" placeholder="例：たろう" autocomplete="off">
+        <button id="nmOk" type="button">OK</button>
+        <div style="font-size:12px;font-weight:normal">空のままOKで「名前なし」</div>
+      </div>
+    </div>
   </div>
   <div class="logo">MADAO POCKET</div>
   <div class="pad">
@@ -77,17 +79,6 @@
     <div><button data-k="sound" aria-label="音の切り替え"></button>SOUND</div>
     <div><button data-k="a" aria-label="スタート"></button>START</div>
   </div>
-</div>
-<div class="share" id="share" hidden>
-  <p>― けっかを共有する ―</p>
-  <label>なまえ（任意）<input id="nm" maxlength="10" placeholder="例：たろう" autocomplete="off"></label>
-  <img id="card" alt="診断結果の画像">
-  <div class="btns">
-    <button id="bSave" type="button">画像を保存</button>
-    <button id="bShare" type="button">共有する</button>
-    <a id="bX" target="_blank" rel="noopener">Xにポスト</a>
-  </div>
-  <small id="msg">スマホは画像の長押しでも保存できます</small>
 </div>
 </div>
 
@@ -431,6 +422,7 @@ function answer(yes){
   sel = 0;
 }
 function press(k){
+  if (nameOpen) return;
   if (k === "sound"){ soundOn = !soundOn; beep(880); render(); return; }
   if (state === "title"){ if (k === "a"){ beep(523); beep(784, .1, .08); startQuiz(); } }
   else if (state === "quiz"){
@@ -441,8 +433,15 @@ function press(k){
   else if (state === "tally"){ if (k === "a") shown = score; }
   else if (state === "result"){ if (k === "a"){ beep(523); state = "detail"; } }
   else if (state === "detail"){
-    if (k === "a"){ beep(523); beep(784, .1, .08); startQuiz(); }
+    if (k === "a"){ beep(523); state = "share"; shareSel = 0; shareMsg = ""; refreshCard(); }
     else if (k === "b"){ beep(220); state = "result"; }
+  }
+  else if (state === "share"){
+    const n = SHARE_ITEMS.length;
+    if (k === "left"){ shareSel = (shareSel + n - 1) % n; beep(330, .03); }
+    else if (k === "right"){ shareSel = (shareSel + 1) % n; beep(330, .03); }
+    else if (k === "a") shareAct(shareSel);
+    else if (k === "b"){ beep(220); state = "detail"; }
   }
   render();
 }
@@ -510,14 +509,13 @@ function drawDetail(){
     txtC("ダメポイントなし！", 136, 16, 0, true); txtC("…ほんとうに？", 164, 14, 1);
   }
   txtC("※ジョーク診断です。本気にしないこと", 216, 13, 1);
-  if (frame % 10 < 6) txtC("A:もういちど ▶", 244, 14, 0, true);
+  if (frame % 10 < 6) txtC("A:共有する・もういちど ▶", 244, 14, 0, true);
   txtC("B:けっかにもどる", 268, 13, 1);
 }
 function render(){
   ctx.fillStyle = C[3]; ctx.fillRect(0,0,W,H);
-  ({title:drawTitle, quiz:drawQuiz, tally:drawTally, result:drawResult, detail:drawDetail})[state]();
+  ({title:drawTitle, quiz:drawQuiz, tally:drawTally, result:drawResult, detail:drawDetail, share:drawShare})[state]();
   quantize();
-  syncShare();
 }
 setInterval(() => {
   frame++;
@@ -531,7 +529,7 @@ setInterval(() => {
 // ───────── けっかの共有 ─────────
 const SHARE_URL = "https://eves1990.github.io/madao-shindan/";
 const $ = id => document.getElementById(id);
-let cardCanvas = null, shareOn = false;
+let cardCanvas = null, cardFile = null, shareSel = 0, shareMsg = "", nameOpen = false;
 function makeCard(){ // 1080x1080 の共有用画像（360x360 のドット絵を3倍に拡大）
   const keep = [ctx, W, H, frame], c = document.createElement("canvas");
   c.width = c.height = 360;
@@ -562,47 +560,67 @@ function resultLine(withName){
   const name = $("nm").value.trim();
   return (withName && name ? name + "さんは" : "") + "マダオ度" + score + "%【" + TIERS[tierOf(score)].name + "】でした。 #マダオ診断";
 }
-function refreshCard(){
-  cardCanvas = makeCard();
-  $("card").src = cardCanvas.toDataURL("image/png");
-  // 名前は投稿リンクに入れない（個人情報をURLに載せないため）
-  $("bX").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(resultLine(false)) + "&url=" + encodeURIComponent(SHARE_URL);
+function refreshCard(){ // 共有用の画像を先に作っておく（ボタンを押した瞬間に渡せるように）
+  cardCanvas = makeCard(); cardFile = null;
+  cardCanvas.toBlob(b => { cardFile = new File([b], "madao-shindan.png", {type:"image/png"}); }, "image/png");
 }
-function syncShare(){
-  const on = state === "result" || state === "detail";
-  if (on === shareOn) return;
-  shareOn = on; $("share").hidden = !on;
-  if (on){ $("msg").textContent = "スマホは画像の長押しでも保存できます"; refreshCard(); }
+const SHARE_ITEMS = ["画像を保存する", "アプリで共有する", "Xにポストする", "名前を入れる", "もういちど遊ぶ"];
+function shareAct(i){
+  const text = resultLine(true), fail = "共有できません。画像を保存してください";
+  if (i === 0){
+    if (!cardFile){ shareMsg = "画像を準備中です。もう一度どうぞ"; return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(cardFile); a.download = "madao-shindan.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    shareMsg = "画像を保存しました"; beep(784);
+  } else if (i === 1){
+    const say = m => { shareMsg = m; render(); }, quiet = e => { if (e && e.name !== "AbortError") say(fail); };
+    if (cardFile && navigator.canShare && navigator.canShare({files:[cardFile]})) navigator.share({files:[cardFile], text, url: SHARE_URL}).catch(quiet);
+    else if (navigator.share) navigator.share({text, url: SHARE_URL}).catch(quiet);
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + " " + SHARE_URL).then(() => say("文章とリンクをコピーしました"), () => say(fail));
+    else shareMsg = fail;
+  } else if (i === 2){
+    // 名前は投稿リンクに入れない（個人情報をURLに載せないため）
+    window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(resultLine(false)) + "&url=" + encodeURIComponent(SHARE_URL), "_blank", "noopener");
+    shareMsg = "Xの投稿画面を開きました";
+  } else if (i === 3){
+    nameOpen = true; $("nameBox").hidden = false; $("nm").focus();
+  } else { beep(523); beep(784, .1, .08); startQuiz(); }
 }
-const cardBlob = () => new Promise(res => cardCanvas.toBlob(res, "image/png"));
-$("nm").addEventListener("input", refreshCard);
-$("bSave").addEventListener("click", async () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(await cardBlob()); a.download = "madao-shindan.png";
-  document.body.appendChild(a); a.click(); a.remove();
-  $("msg").textContent = "画像を保存しました";
-});
-$("bShare").addEventListener("click", async () => {
-  const text = resultLine(true);
-  try {
-    const file = new File([await cardBlob()], "madao-shindan.png", {type:"image/png"});
-    if (navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], text, url: SHARE_URL});
-    else if (navigator.share) await navigator.share({text, url: SHARE_URL});
-    else { await navigator.clipboard.writeText(text + " " + SHARE_URL); $("msg").textContent = "結果の文章とリンクをコピーしました"; }
-  } catch (e) {
-    if (e && e.name !== "AbortError") $("msg").textContent = "共有できませんでした。「画像を保存」をお使いください";
-  }
-});
+function closeName(){
+  nameOpen = false; $("nameBox").hidden = true; $("nm").blur(); refreshCard();
+  shareMsg = $("nm").value.trim() ? "名前を画像に入れました" : "名前なしにしました"; render();
+}
+$("nmOk").addEventListener("click", closeName);
+$("nm").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); closeName(); } });
+const ROW_Y = 34, ROW_H = 38;
+function drawShare(){
+  txtC("― けっかを共有する ―", 8, 14, 1, true);
+  const name = $("nm").value.trim();
+  SHARE_ITEMS.forEach((label, i) => {
+    const y = ROW_Y + i*ROW_H, on = shareSel === i;
+    ctx.fillStyle = C[0]; ctx.fillRect(16, y, 288, 32);
+    if (!on){ ctx.fillStyle = C[3]; ctx.fillRect(18, y+2, 284, 28); }
+    txt((on && frame % 6 < 4 ? "▶" : "　") + (i === 3 ? "名前：" + (name || "なし（入れる）") : label), 28, y + 8, 16, on ? 3 : 0, true);
+  });
+  txtC(shareMsg || "マダオ度" + score + "%【" + TIERS[tierOf(score)].name + "】", 232, 13, 0, true);
+  txtC("↑↓:えらぶ  A:けってい  B:もどる", 266, 13, 1);
+}
 
 // ───────── 入力 ─────────
 const KEYS = {ArrowLeft:"left", ArrowUp:"left", ArrowRight:"right", ArrowDown:"right", z:"a", Z:"a", Enter:"a", " ":"a", x:"b", X:"b", Backspace:"b", Escape:"b", m:"sound", M:"sound"};
 addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; const k = KEYS[e.key]; if (k){ e.preventDefault(); press(k); } });
-document.querySelectorAll("[data-k]").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); press(b.dataset.k); }));
-cv.addEventListener("pointerdown", e => {
+// 共有・保存はブラウザが「利用者の操作」と認める click で動かす
+document.querySelectorAll("[data-k]").forEach(b => b.addEventListener("click", () => { b.blur(); press(b.dataset.k); }));
+cv.addEventListener("click", e => {
+  if (nameOpen) return;
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   const hit = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
   if (state === "quiz"){
     if (hit(YES)){ sel = 0; press("a"); } else if (hit(NO)){ sel = 1; press("a"); }
+  } else if (state === "share"){
+    const i = Math.floor((y - ROW_Y) / ROW_H);
+    if (i >= 0 && i < SHARE_ITEMS.length && x >= 16 && x <= 304 && (y - ROW_Y) % ROW_H < 32){ shareSel = i; press("a"); }
   } else press("a");
 });
 render();
