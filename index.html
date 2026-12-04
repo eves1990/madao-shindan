@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>マダオ（大人）診断</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #2b2b33; display: flex; align-items: center; justify-content: center;
+    font-family: "MS Gothic", "Osaka-Mono", monospace; user-select: none; touch-action: manipulation;
+  }
+  .shell {
+    width: min(96vw, 480px, 64vh); background: #c9c6bd; border-radius: 14px 14px 60px 14px;
+    padding: 18px 18px 26px; box-shadow: inset -6px -8px 0 #a5a299, inset 4px 4px 0 #e2dfd6, 0 12px 30px #0008;
+  }
+  .bezel { background: #5d5f6e; border-radius: 10px 10px 36px 10px; padding: 16px 20px 14px; }
+  .bezel small { display: block; color: #c9c6bd; font-size: 9px; letter-spacing: 2px; text-align: center; margin-bottom: 8px; }
+  canvas { display: block; width: 100%; image-rendering: pixelated; image-rendering: crisp-edges; background: #9bbc0f; border: 3px solid #333; }
+  .logo { color: #2d2f7a; font-weight: bold; font-style: italic; font-size: 17px; margin: 10px 4px 14px; letter-spacing: 1px; }
+  .pad { display: flex; justify-content: space-between; align-items: center; padding: 0 6px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); }
+  .dpad button { background: #2a2a2e; border: 0; padding: 0; }
+  .dpad .u { grid-area: 1/2; border-radius: 6px 6px 0 0; } .dpad .l { grid-area: 2/1; border-radius: 6px 0 0 6px; }
+  .dpad .c { grid-area: 2/2; } .dpad .r { grid-area: 2/3; border-radius: 0 6px 6px 0; }
+  .dpad .d { grid-area: 3/2; border-radius: 0 0 6px 6px; }
+  .ab { display: flex; gap: 14px; transform: rotate(-22deg); }
+  .ab button {
+    width: 52px; height: 52px; border-radius: 50%; border: 0; background: #9a2257; color: #f3c9dc;
+    font: bold 16px sans-serif; box-shadow: 0 4px 0 #5e1233;
+  }
+  .ab button:active, .dpad button:active, .mini button:active { filter: brightness(.7); transform: translateY(2px); }
+  .mini { display: flex; justify-content: center; gap: 26px; margin-top: 22px; }
+  .mini div { text-align: center; color: #2d2f7a; font: bold 10px sans-serif; letter-spacing: 1px; }
+  .mini button { display: block; width: 54px; height: 13px; border-radius: 8px; border: 0; background: #77757c; margin: 0 auto 4px; transform: rotate(-22deg); }
+  button { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="bezel">
+    <small>DOT MATRIX DAME-OTONA CHECKER</small>
+    <canvas id="lcd" width="320" height="288"></canvas>
+  </div>
+  <div class="logo">MADAO POCKET</div>
+  <div class="pad">
+    <div class="dpad">
+      <button class="u" data-k="left" aria-label="上"></button>
+      <button class="l" data-k="left" aria-label="左"></button>
+      <button class="c" tabindex="-1" aria-hidden="true"></button>
+      <button class="r" data-k="right" aria-label="右"></button>
+      <button class="d" data-k="right" aria-label="下"></button>
+    </div>
+    <div class="ab">
+      <button data-k="b">B</button>
+      <button data-k="a">A</button>
+    </div>
+  </div>
+  <div class="mini">
+    <div><button data-k="sound" aria-label="音の切り替え"></button>SOUND</div>
+    <div><button data-k="a" aria-label="スタート"></button>START</div>
+  </div>
+</div>
+
+<script>
+// ───────── 質問データ（100問） w=ダメ度の重み / r=「はい」が良い回答（逆転項目） ─────────
+const QUESTIONS = [
+  {t:"休日は気づくと昼過ぎまで寝ている", w:1},
+  {t:"給料日前は財布の中が小銭だけになる", w:2},
+  {t:"「明日から本気出す」が口ぐせだ", w:2},
+  {t:"パチンコ屋の新装開店日を把握している", w:3},
+  {t:"洗濯物は畳まず、山から直接着る", w:1},
+  {t:"ポイントカードの期限をよく切らす", w:1},
+  {t:"年金や保険の書類を封も開けずに積んである", w:2},
+  {t:"昼間から飲むビールが一番うまいと思う", w:2},
+  {t:"履歴書の職歴欄が足りなくなったことがある", w:3},
+  {t:"目覚ましを5回以上スヌーズする", w:1},
+  {t:"人に借りたお金の額を正確に覚えていない", w:3},
+  {t:"コンビニで毎日なんとなく無駄遣いする", w:1},
+  {t:"冷蔵庫に期限切れの調味料が3つ以上ある", w:1},
+  {t:"平日の昼間、公園のベンチでぼーっとしたことがある", w:2},
+  {t:"「今度飲みに行こう」が実現したことがない", w:1},
+  {t:"歯医者の予約をすっぽかしたことがある", w:2},
+  {t:"靴下の左右がそろっていなくても気にしない", w:1},
+  {t:"宝くじが当たる前提で人生設計を語ったことがある", w:2},
+  {t:"部屋の床が見えている面積は半分以下だ", w:2},
+  {t:"夏休みの宿題は最終日派だった（今もそう）", w:1},
+  {t:"上司の話の9割は聞き流している", w:2},
+  {t:"会議中、晩ごはんのことを考えている", w:1},
+  {t:"メールの返信を3日以上寝かせたことがある", w:2},
+  {t:"貯金額を聞かれると話題を変える", w:2},
+  {t:"夜中のラーメンがやめられない", w:1},
+  {t:"健康診断の「要再検査」を放置している", w:3},
+  {t:"家賃や公共料金の支払いを忘れたことがある", w:2},
+  {t:"競馬・競艇・競輪のどれかで生活費を溶かしたことがある", w:3},
+  {t:"「オレはまだ本気を出していないだけ」と思っている", w:2},
+  {t:"同窓会の案内に返事を出さないまま当日を迎えた", w:1},
+  {t:"サングラスをかければ何とかなると思っている", w:1},
+  {t:"段ボールを見ると「住めるな」と一瞬思う", w:3},
+  {t:"スーツを最後にクリーニングへ出した日を思い出せない", w:1},
+  {t:"スマホは残り10%を切らないと充電しない", w:1},
+  {t:"図書館やレンタルの返却期限を守れない", w:1},
+  {t:"二日酔いで「もう飲まない」と誓った回数が数えきれない", w:2},
+  {t:"免許や定期券の更新をギリギリまで忘れる", w:2},
+  {t:"自炊を決意して買った野菜を腐らせる", w:1},
+  {t:"ジムに入会したが3回も行っていない", w:2},
+  {t:"「とりあえず生」以外の注文の仕方を知らない", w:1},
+  {t:"人の名前が覚えられず「あのー」で乗り切る", w:1},
+  {t:"年下に本気で説教されたことがある", w:2},
+  {t:"自分の年齢をとっさに言えない", w:1},
+  {t:"親に今でも「ちゃんとしなさい」と言われる", w:2},
+  {t:"サブスクを解約し忘れて払い続けている", w:2},
+  {t:"寝る前のスマホで気づけば午前3時", w:1},
+  {t:"約束の時間ちょうどに家を出る", w:2},
+  {t:"遅刻の言い訳のレパートリーが10個以上ある", w:3},
+  {t:"財布がレシートでパンパンだ", w:1},
+  {t:"傘を買っては置き忘れ、家に1本もない", w:1},
+  {t:"年末調整や確定申告の書類は締切前日に書く", w:2},
+  {t:"ゴミの日を逃して次の回収まで抱える", w:1},
+  {t:"カップ麺の残り汁にご飯を入れるのがごちそうだ", w:1},
+  {t:"ズボンのチャックが開いていると人に指摘される", w:1},
+  {t:"立ち飲み屋の店主に顔と注文を覚えられている", w:2},
+  {t:"自販機のおつり口を無意識に確認する", w:2},
+  {t:"落ちている小銭を見つけるのが妙に早い", w:1},
+  {t:"転職サイトを眺めるだけで満足している", w:2},
+  {t:"資格の参考書を買っただけで勉強した気になる", w:2},
+  {t:"「若い頃はすごかった」話を同じ人に3回以上した", w:2},
+  {t:"お酒の席での記憶がよく飛ぶ", w:3},
+  {t:"終電を逃して始発を待つことが年3回以上ある", w:2},
+  {t:"家の鍵をなくして締め出されたことがある", w:2},
+  {t:"布団を最後に干したのがいつか分からない", w:1},
+  {t:"ボタンが取れたままのシャツを着ている", w:1},
+  {t:"夕方になって「今日なにもしてない」と気づく", w:1},
+  {t:"人生の大事な決断をノリやあみだくじで決めた", w:3},
+  {t:"謝れば何とかなると思っている", w:2},
+  {t:"土下座に抵抗がない", w:3},
+  {t:"試食コーナーを一食にカウントしたことがある", w:2},
+  {t:"給料日当日は気が大きくなりすぎる", w:2},
+  {t:"画面が割れたスマホを半年以上使っている", w:1},
+  {t:"未読の通知バッジが999を超えている", w:1},
+  {t:"「あとでやる」リストが増える一方だ", w:1},
+  {t:"「ダイエットは明日から」を100回以上言った", w:1},
+  {t:"自分へのご褒美が週3回以上ある", w:1},
+  {t:"ATMの残高表示を薄目で見る", w:2},
+  {t:"クレジットカードの明細を見るのが怖い", w:2},
+  {t:"リボ払いの仕組みをよく分かっていない", w:3},
+  {t:"家族に財布を管理されている", w:2},
+  {t:"深夜の通販番組でつい買ってしまう", w:1},
+  {t:"うまい投資話に「これだ！」と飛びついたことがある", w:3},
+  {t:"仕事中、トイレで15分以上休憩する", w:1},
+  {t:"月曜の朝、会社と逆方向の電車に乗りたくなる", w:1},
+  {t:"靴のかかとを踏んで歩いている", w:1},
+  {t:"風呂が面倒で「朝でいいや」となりがちだ", w:1},
+  {t:"ハローワークへ地図なしで行ける", w:3},
+  {t:"面接で「特技は？」と聞かれて黙ったことがある", w:2},
+  {t:"毎朝きちんと朝ごはんを食べている", w:1, r:true},
+  {t:"家計簿（家計アプリ）をつけている", w:2, r:true},
+  {t:"今の貯金額を即答できる", w:2, r:true},
+  {t:"約束の10分前には到着している", w:2, r:true},
+  {t:"急な来客があっても部屋に通せる", w:1, r:true},
+  {t:"健康診断を毎年受けている", w:1, r:true},
+  {t:"5年後の目標をすぐに言える", w:2, r:true},
+  {t:"借りた物は必ず期限内に返す", w:2, r:true},
+  {t:"お酒は自分の適量で止められる", w:2, r:true},
+  {t:"週に1回以上、運動をしている", w:1, r:true},
+  {t:"洗い物はその日のうちに片づける", w:1, r:true},
+  {t:"自分は「ちゃんとした大人」だと胸を張れる", w:3, r:true}
+];
+const NUM = 20;
+
+// ───────── 判定（6段階） ─────────
+const TIERS = [
+  {max:9,   name:"まっとうな大人",   msg:"非の打ちどころなし。まぶしすぎて直視できません。たまには昼まで寝て、こちら側の景色ものぞいてみては。"},
+  {max:29,  name:"ほぼ大人",         msg:"ちょっとした隙はあるけれど、世間的には立派な大人。その隙が人間味というやつです。"},
+  {max:49,  name:"マダオ 予備軍",    msg:"ダメの芽がすくすく育っています。水をやるか、引っこ抜くか。決めるのは明日の自分…ではなく今日です。"},
+  {max:69,  name:"マダオ",           msg:"まるでダメな大人、認定。でも自覚があるぶん伸びしろもあります。まずは封筒を1通開けるところから。"},
+  {max:89,  name:"かなりマダオ",     msg:"ダメの完成度が高い。周りの人の優しさで今日も生きています。感謝の一言と、支払いの確認を忘れずに。"},
+  {max:100, name:"真のマダオ",       msg:"伝説級。ここまで来るともはや一つの生き様です。それでも明日は来る。とりあえず今日は水を飲んで寝ましょう。"}
+];
+const tierOf = p => TIERS.findIndex(t => p <= t.max);
+
+const SAYINGS = ["正直に答えるんだぞ","見栄を張るなよ…","それ、オレもだ","大人ってなんだろな","胸に手を当ててみろ","まだ引き返せるぞ","深く考えるな","ウソはすぐバレるぞ"];
+
+// ───────── ドット絵（0=濃 … 3=淡、.=透明） ─────────
+const HAIR_FULL = ["....00000000....","...0000000000...","..000033330000..","..003333333300.."];
+const HAIR_THIN = [".......0........","....00000000....","...0333333330...","..033333333330..","..003333333300.."];
+const EYE_OPEN = "..003033330300..", EYE_SLEEPY = "..003003300300..";
+const CHEEK = "..033333333330..", BAGS = "..033223322330..";
+const M_SMILE = "..033033330330..", M_FLAT = "..033300003330..";
+const J_SMILE = "...0330000330...", J_PLAIN = "...0333333330...", J_FROWN = "...0303333030...", J_STUB = "...0232323230...";
+const CHIN = "....00000000....";
+const LEGS = ["....01100110....","....00000000...."];
+const B_SUIT  = ["...0112002110...","..011120021110..","..011112211110..","..011111111110..","..031111111130..",...LEGS];
+const B_LOOSE = ["...0112222110...","..011122021110..","..011112011110..","..011111111110..","..031111111130..",...LEGS];
+const B_JERSEY= ["...0222332220...","..022223322220..","..022222222220..","..022222222220..","..032222222230..","....02200220....","....00000000...."];
+const B_SHIRT = ["...0303333030...","..033033330330..","..033033330330..","..030222222030..","..033222222330..",...LEGS];
+const SPRITES = [
+  [...HAIR_FULL, EYE_OPEN,   CHEEK, M_SMILE, J_SMILE, CHIN, ...B_SUIT],
+  [...HAIR_FULL, EYE_OPEN,   CHEEK, M_FLAT,  J_PLAIN, CHIN, ...B_SUIT],
+  [...HAIR_FULL, EYE_OPEN,   CHEEK, M_FLAT,  J_FROWN, CHIN, ...B_LOOSE],
+  [...HAIR_THIN, EYE_SLEEPY, CHEEK, M_FLAT,  J_STUB,  CHIN, ...B_JERSEY],
+  [...HAIR_THIN, EYE_SLEEPY, BAGS,  M_FLAT,  J_STUB,  CHIN, ...B_SHIRT],
+  [...HAIR_THIN, EYE_SLEEPY, BAGS,  M_SMILE, J_STUB,  CHIN, ...B_SHIRT]
+];
+const P_CAN = ["0000","0220","0330","0220","0220","0000"];
+const P_STAR = ["..0..","..0..","00300","..0..","..0.."];
+const P_SWEAT = [".0.",".0.","030","030",".0."];
+
+// ───────── 画面まわり ─────────
+const W = 320, H = 288;
+const cv = document.getElementById("lcd"), ctx = cv.getContext("2d", {willReadFrequently:true});
+const PAL = [[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
+const C = PAL.map(p => `rgb(${p})`);
+const FONT = '"MS Gothic","ＭＳ ゴシック","Osaka-Mono","Noto Sans Mono CJK JP","Hiragino Kaku Gothic ProN","Yu Gothic",monospace';
+ctx.textBaseline = "top";
+
+function setFont(size, bold){ ctx.font = (bold ? "bold " : "") + size + "px " + FONT; }
+function txt(s, x, y, size=16, col=0, bold=false){ setFont(size,bold); ctx.fillStyle = C[col]; ctx.fillText(s, Math.round(x), Math.round(y)); }
+function txtC(s, y, size=16, col=0, bold=false, cx=W/2){ setFont(size,bold); txt(s, cx - ctx.measureText(s).width/2, y, size, col, bold); }
+function wrap(s, maxW, size, bold=false){
+  setFont(size,bold);
+  const lines = []; let cur = "";
+  for (const ch of s){
+    if (ctx.measureText(cur + ch).width > maxW && cur && !"、。）」！？…".includes(ch)){ lines.push(cur); cur = ch; }
+    else cur += ch;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+const off = document.createElement("canvas"), octx = off.getContext("2d");
+function big(s, y, size, scale, col=0){ // 小さく描いて拡大＝太いドット文字
+  octx.font = "bold " + size + "px " + FONT;
+  const w = Math.ceil(octx.measureText(s).width) + 2;
+  off.width = w; off.height = size + 4;
+  octx.font = "bold " + size + "px " + FONT; octx.textBaseline = "top"; octx.fillStyle = C[col];
+  octx.fillText(s, 1, 1);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(off, Math.round(W/2 - w*scale/2), y, w*scale, (size+4)*scale);
+}
+function spr(rows, x, y, s){
+  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++){
+    const c = row[i]; if (c === ".") continue;
+    ctx.fillStyle = C[+c]; ctx.fillRect(x + i*s, y + j*s, s, s);
+  }});
+}
+function box(x, y, w, h, fill=3){
+  ctx.fillStyle = C[0]; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = C[fill]; ctx.fillRect(x+2, y+2, w-4, h-4);
+  ctx.fillStyle = C[0]; ctx.fillRect(x+4, y+4, w-8, 1); ctx.fillRect(x+4, y+h-5, w-8, 1);
+  ctx.fillRect(x+4, y+4, 1, h-8); ctx.fillRect(x+w-5, y+4, 1, h-8);
+  if (fill !== 0){ ctx.fillStyle = C[fill]; }
+}
+function quantize(){ // 何を描いても必ず4色に落とす
+  const im = ctx.getImageData(0,0,W,H), d = im.data;
+  for (let i = 0; i < d.length; i += 4){
+    const l = d[i]*.299 + d[i+1]*.587 + d[i+2]*.114;
+    const p = l < 58 ? PAL[0] : l < 110 ? PAL[1] : l < 151 ? PAL[2] : PAL[3];
+    d[i] = p[0]; d[i+1] = p[1]; d[i+2] = p[2]; d[i+3] = 255;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+function ojisan(tier, x, y, s, bob=true){
+  const dy = bob && frame % 8 < 4 ? 0 : s;
+  spr(SPRITES[tier], x, y + dy, s);
+  if (tier === 0 && frame % 6 < 3){ spr(P_STAR, x - 2*s, y + 2*s, s/2|0 || 1); spr(P_STAR, x + 15*s, y + 5*s, s/2|0 || 1); }
+  if (tier === 2 || tier === 3) spr(P_SWEAT, x + 14*s, y + 4*s + (frame % 6 < 3 ? 0 : s), s/2|0 || 1);
+  if (tier === 4) txt(frame % 8 < 4 ? "z Z" : "Z z", x + 13*s, y, 12, 0, true);
+  if (tier === 5) spr(P_CAN, x + 14*s, y + dy + 13*s, s);
+}
+
+// ───────── 音 ─────────
+let actx = null, soundOn = true;
+function beep(f, dur=0.07, delay=0){
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + delay;
+    o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+  } catch(e){}
+}
+
+// ───────── ゲームの状態 ─────────
+let state = "title", frame = 0, qs = [], idx = 0, sel = 0, answers = [], score = 0, shown = 0, worst = null, dameCount = 0;
+
+function shuffle(a){ a = a.slice(); for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+const isDame = (q, yes) => q.r ? !yes : yes;
+function calc(upto){
+  let got = 0, total = 0;
+  for (let i = 0; i < upto; i++){ total += qs[i].w; if (isDame(qs[i], answers[i])) got += qs[i].w; }
+  return total ? Math.round(got / total * 100) : 0;
+}
+function startQuiz(){ qs = shuffle(QUESTIONS).slice(0, NUM); idx = 0; sel = 0; answers = []; state = "quiz"; }
+function answer(yes){
+  answers[idx] = yes; beep(yes ? 660 : 440);
+  if (++idx >= NUM){
+    score = calc(NUM); shown = 0;
+    const dame = qs.filter((q,i) => isDame(q, answers[i]));
+    dameCount = dame.length;
+    const top = Math.max(0, ...dame.map(q => q.w));
+    worst = dame.length ? shuffle(dame.filter(q => q.w === top))[0] : null;
+    state = "tally";
+  }
+  sel = 0;
+}
+function press(k){
+  if (k === "sound"){ soundOn = !soundOn; beep(880); render(); return; }
+  if (state === "title"){ if (k === "a"){ beep(523); beep(784, .1, .08); startQuiz(); } }
+  else if (state === "quiz"){
+    if (k === "left" || k === "right"){ sel = 1 - sel; beep(330, .03); }
+    else if (k === "a") answer(sel === 0);
+    else if (k === "b" && idx > 0){ idx--; answers.pop(); sel = 0; beep(220); }
+  }
+  else if (state === "tally"){ if (k === "a") shown = score; }
+  else if (state === "result"){ if (k === "a"){ beep(523); state = "detail"; } }
+  else if (state === "detail"){
+    if (k === "a"){ beep(523); beep(784, .1, .08); startQuiz(); }
+    else if (k === "b"){ beep(220); state = "result"; }
+  }
+  render();
+}
+
+// ───────── 各画面 ─────────
+function drawTitle(){
+  txtC("まるでダメな大人診断", 14, 16, 0, true);
+  ctx.fillStyle = C[1]; ctx.fillRect(40, 36, 240, 2);
+  big("マダオ", 42, 28, 2, 0);
+  txtC("（大人）", 108, 16, 1, true);
+  ojisan(3, W/2 - 32, 132, 4);
+  if (frame % 10 < 6) txtC("▶ A / START ではじめる", 216, 14, 0, true);
+  txtC("100問からランダムで20問", 242, 13, 1);
+  txtC("おと:" + (soundOn ? "ON" : "OFF") + "（SOUNDで切替）", 264, 13, 1);
+}
+const YES = {x:24, y:212, w:120, h:44}, NO = {x:176, y:212, w:120, h:44};
+function drawQuiz(){
+  const q = qs[idx];
+  txt("Q." + String(idx+1).padStart(2,"0") + "/" + NUM, 10, 8, 16, 0, true);
+  for (let i = 0; i < NUM; i++){ ctx.fillStyle = C[i < idx ? 0 : i === idx ? 1 : 2]; ctx.fillRect(108 + i*10, 11, 8, 10); }
+  ojisan(tierOf(calc(idx)), 12, 30, 3);
+  box(70, 38, 240, 34); txt(SAYINGS[idx % SAYINGS.length], 82, 48, 14, 0);
+  box(8, 92, 304, 108);
+  wrap(q.t, 276, 16, true).slice(0,4).forEach((l, i) => txt(l, 22, 106 + i*22, 16, 0, true));
+  [[YES,"はい"],[NO,"いいえ"]].forEach(([r, label], i) => {
+    const on = sel === i;
+    box(r.x, r.y, r.w, r.h, on ? 0 : 3);
+    if (on){ ctx.fillStyle = C[0]; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.fillStyle = C[3]; ctx.fillRect(r.x+4, r.y+4, r.w-8, 1); ctx.fillRect(r.x+4, r.y+r.h-5, r.w-8, 1); }
+    txtC((on && frame % 6 < 4 ? "▶" : "　") + label, r.y + 14, 16, on ? 3 : 0, true, r.x + r.w/2 - 6);
+  });
+  txtC("←→:えらぶ  A:けってい  B:もどる", 266, 13, 1);
+}
+function drawTally(){
+  txtC("しんだん中…", 30, 16, 0, true);
+  ojisan(tierOf(shown), W/2 - 40, 70, 5);
+  big(shown + "%", 190, 28, 2, 0);
+}
+function drawResult(){
+  const t = tierOf(score), tier = TIERS[t];
+  txtC("― しんだんけっか ―", 8, 14, 1, true);
+  ojisan(t, 26, 34, 5);
+  txtC("マダオ度", 40, 14, 0, true, 220);
+  setFont(16);
+  { // 右側に大きな数字
+    const s = score + "%"; octx.font = "bold 26px " + FONT; const w = Math.ceil(octx.measureText(s).width) + 2;
+    off.width = w; off.height = 30; octx.font = "bold 26px " + FONT; octx.textBaseline = "top"; octx.fillStyle = C[0]; octx.fillText(s, 1, 1);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(off, Math.round(220 - w), 62, w*2, 60);
+  }
+  box(8, 138, 304, 32, 0); ctx.fillStyle = C[0]; ctx.fillRect(8,138,304,32);
+  txtC("【" + tier.name + "】", 146, 16, 3, true);
+  box(8, 174, 304, 90);
+  wrap(tier.msg, 280, 14).slice(0,4).forEach((l, i) => txt(l, 20, 184 + i*18, 14, 0));
+  if (frame % 10 < 6) txtC("A:くわしく ▶", 270, 12, 0, true);
+}
+function drawDetail(){
+  txtC("― ダメのうちわけ ―", 8, 14, 1, true);
+  txt("ダメ回答", 20, 36, 16, 0, true);
+  txt(dameCount + " / " + NUM + " 問", 180, 36, 16, 0, true);
+  for (let i = 0; i < NUM; i++){
+    const d = isDame(qs[i], answers[i]);
+    ctx.fillStyle = C[0]; ctx.fillRect(20 + i*14, 62, 12, 12);
+    if (!d){ ctx.fillStyle = C[3]; ctx.fillRect(22 + i*14, 64, 8, 8); }
+  }
+  txt("いちばんのダメポイント", 20, 90, 14, 1, true);
+  box(8, 110, 304, 96);
+  if (worst){
+    wrap(worst.t, 276, 16, true).slice(0,3).forEach((l, i) => txt(l, 22, 122 + i*22, 16, 0, true));
+    txt(worst.r ? "→ これに「いいえ」と答えた" : "→ これに「はい」と答えた", 22, 184, 13, 1);
+  } else {
+    txtC("ダメポイントなし！", 136, 16, 0, true); txtC("…ほんとうに？", 164, 14, 1);
+  }
+  txtC("※ジョーク診断です。本気にしないこと", 216, 13, 1);
+  if (frame % 10 < 6) txtC("A:もういちど ▶", 244, 14, 0, true);
+  txtC("B:けっかにもどる", 268, 13, 1);
+}
+function render(){
+  ctx.fillStyle = C[3]; ctx.fillRect(0,0,W,H);
+  ({title:drawTitle, quiz:drawQuiz, tally:drawTally, result:drawResult, detail:drawDetail})[state]();
+  quantize();
+}
+setInterval(() => {
+  frame++;
+  if (state === "tally"){
+    if (shown < score){ shown = Math.min(score, shown + Math.max(1, Math.ceil(score/22))); beep(300 + shown*6, .03); }
+    else if (frame % 4 === 0){ state = "result"; beep(523,.1); beep(659,.1,.1); beep(784,.2,.2); }
+  }
+  render();
+}, 110);
+
+// ───────── 入力 ─────────
+const KEYS = {ArrowLeft:"left", ArrowUp:"left", ArrowRight:"right", ArrowDown:"right", z:"a", Z:"a", Enter:"a", " ":"a", x:"b", X:"b", Backspace:"b", Escape:"b", m:"sound", M:"sound"};
+addEventListener("keydown", e => { const k = KEYS[e.key]; if (k){ e.preventDefault(); press(k); } });
+document.querySelectorAll("[data-k]").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); press(b.dataset.k); }));
+cv.addEventListener("pointerdown", e => {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  const hit = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  if (state === "quiz"){
+    if (hit(YES)){ sel = 0; press("a"); } else if (hit(NO)){ sel = 1; press("a"); }
+  } else press("a");
+});
+render();
+</script>
+</body>
+</html>
