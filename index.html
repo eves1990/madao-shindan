@@ -6,9 +6,9 @@
 <title>マダオ（大人）診断</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; min-height: 100%; }
   body {
-    background: #2b2b33; display: flex; align-items: center; justify-content: center;
+    background: #2b2b33; display: flex; min-height: 100vh;
     font-family: "MS Gothic", "Osaka-Mono", monospace; user-select: none; touch-action: manipulation;
   }
   .shell {
@@ -35,9 +35,25 @@
   .mini div { text-align: center; color: #2d2f7a; font: bold 10px sans-serif; letter-spacing: 1px; }
   .mini button { display: block; width: 54px; height: 13px; border-radius: 8px; border: 0; background: #77757c; margin: 0 auto 4px; transform: rotate(-22deg); }
   button { cursor: pointer; }
+  .wrap { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; }
+  .share { width: min(96vw, 480px); background: #9bbc0f; border: 4px solid #0f380f; outline: 3px solid #9bbc0f; color: #0f380f;
+    padding: 12px 14px 14px; font-weight: bold; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .share[hidden] { display: none; }
+  .share p { margin: 0; font-size: 16px; letter-spacing: 2px; }
+  .share label { font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .share input { font: bold 16px "MS Gothic", "Osaka-Mono", monospace; width: 11em; padding: 6px 8px; background: #8bac0f; color: #0f380f;
+    border: 3px solid #0f380f; border-radius: 0; user-select: text; -webkit-user-select: text; }
+  .share input::placeholder { color: #306230; }
+  .share img { width: min(100%, 300px); image-rendering: pixelated; border: 3px solid #0f380f; display: block; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .btns button, .btns a { font: bold 14px "MS Gothic", "Osaka-Mono", monospace; background: #0f380f; color: #9bbc0f; border: 0; padding: 10px 14px;
+    text-decoration: none; box-shadow: 3px 3px 0 #306230; }
+  .btns button:active, .btns a:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #306230; }
+  .share small { font-size: 12px; min-height: 1em; font-weight: normal; }
 </style>
 </head>
 <body>
+<div class="wrap">
 <div class="shell">
   <div class="bezel">
     <small>DOT MATRIX DAME-OTONA CHECKER</small>
@@ -61,6 +77,18 @@
     <div><button data-k="sound" aria-label="音の切り替え"></button>SOUND</div>
     <div><button data-k="a" aria-label="スタート"></button>START</div>
   </div>
+</div>
+<div class="share" id="share" hidden>
+  <p>― けっかを共有する ―</p>
+  <label>なまえ（任意）<input id="nm" maxlength="10" placeholder="例：たろう" autocomplete="off"></label>
+  <img id="card" alt="診断結果の画像">
+  <div class="btns">
+    <button id="bSave" type="button">画像を保存</button>
+    <button id="bShare" type="button">共有する</button>
+    <a id="bX" target="_blank" rel="noopener">Xにポスト</a>
+  </div>
+  <small id="msg">スマホは画像の長押しでも保存できます</small>
+</div>
 </div>
 
 <script>
@@ -238,8 +266,9 @@ const P_STAR = ["..0..","..0..","00300","..0..","..0.."];
 const P_SWEAT = [".0.",".0.","030","030",".0."];
 
 // ───────── 画面まわり ─────────
-const W = 320, H = 288;
-const cv = document.getElementById("lcd"), ctx = cv.getContext("2d", {willReadFrequently:true});
+let W = 320, H = 288;
+const cv = document.getElementById("lcd");
+let ctx = cv.getContext("2d", {willReadFrequently:true});
 const PAL = [[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
 const C = PAL.map(p => `rgb(${p})`);
 const FONT = '"MS Gothic","ＭＳ ゴシック","Osaka-Mono","Noto Sans Mono CJK JP","Hiragino Kaku Gothic ProN","Yu Gothic",monospace';
@@ -259,15 +288,16 @@ function wrap(s, maxW, size, bold=false){
   return lines;
 }
 const off = document.createElement("canvas"), octx = off.getContext("2d");
-function big(s, y, size, scale, col=0){ // 小さく描いて拡大＝太いドット文字
+function bigAt(s, cx, y, size, scale, col=0){ // 小さく描いて拡大＝太いドット文字
   octx.font = "bold " + size + "px " + FONT;
   const w = Math.ceil(octx.measureText(s).width) + 2;
   off.width = w; off.height = size + 4;
   octx.font = "bold " + size + "px " + FONT; octx.textBaseline = "top"; octx.fillStyle = C[col];
   octx.fillText(s, 1, 1);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(off, Math.round(W/2 - w*scale/2), y, w*scale, (size+4)*scale);
+  ctx.drawImage(off, Math.round(cx - w*scale/2), y, w*scale, (size+4)*scale);
 }
+function big(s, y, size, scale, col=0){ bigAt(s, W/2, y, size, scale, col); }
 function spr(rows, x, y, s){
   rows.forEach((row, j) => { for (let i = 0; i < row.length; i++){
     const c = row[i]; if (c === ".") continue;
@@ -297,6 +327,71 @@ function ojisan(tier, x, y, s, bob=true){
   if (tier === 2 || tier === 3) spr(P_SWEAT, x + 14*s, y + 4*s + (frame % 6 < 3 ? 0 : s), s/2|0 || 1);
   if (tier === 4) txt(frame % 8 < 4 ? "z Z" : "Z z", x + 13*s, y, 12, 0, true);
   if (tier === 5) spr(P_CAN, x + 14*s, y + dy + 13*s, s);
+}
+
+// ───────── けっか画面の場面絵（マダオ度10%きざみ・10段階） ─────────
+const P_Z = ["000","..0",".0.","0..","000"];
+const B_YSHIRT = ["...0333003330...","..033330033330..","..033333033330..","..033333333330..","..033333333330..",...LEGS];
+const SPR_SHIRT = [...HAIR_FULL, EYE_SLEEPY, CHEEK, M_FLAT, J_FROWN, CHIN, ...B_YSHIRT];
+const STAND = [SPRITES[0], SPRITES[1], SPRITES[2], SPR_SHIRT, SPRITES[3], SPRITES[3], SPRITES[4], SPRITES[5]];
+let SX = 0, SY = 0, SC = 3;
+const R = (x,y,w,h,c) => { ctx.fillStyle = C[c]; ctx.fillRect(SX + x*SC, SY + y*SC, w*SC, h*SC); };
+const S = (rows,x,y) => spr(rows, SX + x*SC, SY + y*SC, SC);
+const canUp   = (x,y) => { R(x,y,2,3,0); R(x,y+1,2,1,2); };
+const canDown = (x,y) => { R(x,y,3,2,0); R(x+1,y,1,2,2); };
+const bag     = (x,y) => { R(x+1,y+1,5,5,0); R(x,y+2,7,4,0); R(x+2,y+2,3,3,1); R(x+3,y,1,1,0); };
+const bottle  = (x,y) => { R(x,y+2,3,5,0); R(x+1,y,1,2,0); R(x+1,y+4,1,2,2); };
+const pizza   = (x,y) => { R(x,y,7,2,0); R(x+1,y,5,1,2); };
+const noodle  = (x,y) => { R(x,y,5,1,0); R(x+1,y+1,3,3,1); };
+const brief   = (x,y) => { R(x+2,y,2,1,0); R(x,y+1,6,4,0); R(x+1,y+2,4,2,1); };
+const stageOf = p => Math.min(9, Math.floor(p / 10));
+function scene(st, x, y, sc){
+  SX = x; SY = y; SC = sc;
+  const lying = st >= 8, fl = lying ? 22 : 29, blink = frame % 8 < 4;
+  R(0,0,52,34,0); R(1,1,50,32,3);                 // 枠と壁
+  R(1,fl,50,1,0); R(1,fl+1,50,32-fl,2);           // 床
+  R(4,4,13,11,0); R(5,5,11,9, lying ? 1 : 3);     // 窓
+  if (st <= 2){ R(6,9,3,5,1); R(10,7,3,7,1); R(14,11,2,3,1); }       // オフィス街
+  else { if (lying) R(9,7,2,2,3); R(5,5,2,9,2); R(14,5,2,9,2); }     // 自宅（夜は月）
+  if (!lying){
+    const rows = STAND[st], top = 30 - rows.length - (blink ? 0 : 1);
+    if (st <= 2) brief(36,24);
+    if (st === 5){ R(36,24,12,1,0); R(37,25,1,4,0); R(46,25,1,4,0); noodle(40,20); R(42,18 - (blink ? 0 : 1),1,1,1); canDown(6,27); }
+    if (st === 6){ canDown(37,27); canUp(41,26); bag(44,23); }
+    if (st === 7){ bag(44,23); bottle(39,22); canDown(4,27); canUp(9,26); noodle(12,25); }
+    S(rows, 18, top);
+    if (st === 0 && frame % 6 < 3){ S(P_STAR,11,17); S(P_STAR,36,7); }
+    if (st === 2 || st === 3) S(P_SWEAT, 35, 13 + (blink ? 0 : 1));
+    if (st === 3) canUp(38,26);
+    if (st === 4) canDown(38,27);
+    if (st >= 6) S(P_CAN, 32, top + 13);
+    if (st === 7){ canDown(8,30); canDown(36,31); }
+  } else {
+    bag(38,17); bottle(33,16);
+    if (st === 8){
+      R(7,27,11,2,1);                                                   // 座布団
+      R(17,23,21,6,0); R(18,24,19,4,3); R(25,24,6,4,2);                 // 胴と腹巻
+      R(38,24,8,5,0); R(38,25,7,3,1); R(46,23,2,6,0);                   // 足
+      R(21,20,2,3,0); canUp(21,17);                                     // 缶を持つ手
+      R(9,21,8,7,0); R(10,22,6,5,3); R(12,20,1,1,0);                    // 頭
+      R(11,24,2,1,0); R(14,24,2,1,0); R(11,26,1,1,2); R(13,26,1,1,2); R(15,26,1,1,2);
+      canDown(5,30); pizza(26,30); canDown(42,31); canUp(36,29);
+    } else {
+      bag(44,18); noodle(24,19);
+      for (let i = 0; i < 6; i++) R(50-i,1+i,1,1,1); R(46,1,1,3,1); R(48,4,3,1,1);   // クモの巣
+      R(6,24,42,7,0); R(7,25,40,5,3);                                   // 敷き布団
+      R(7,22,11,4,0); R(8,23,9,2,2);                                    // 枕
+      R(10,18,8,7,0); R(11,19,6,5,3); R(13,17,1,1,0);                   // 頭
+      R(12,21,2,1,0); R(15,21,2,1,0); R(12,23,1,1,2); R(14,23,1,1,2); R(16,23,1,1,2);
+      R(18,20,28,10,0); R(19,21 + (blink ? 0 : 1),26,8 - (blink ? 0 : 1),2);       // 掛け布団（寝息で上下）
+      for (let i = 0; i < 5; i++) R(21+i*5,23,2,2,1);
+      for (let i = 0; i < 4; i++) R(23+i*5,26,2,2,1);
+      R(46,24,3,3,0); R(46,25,2,1,3);                                   // はみ出た足
+      S(P_Z, 20, 13 - (blink ? 0 : 1)); S(P_Z, 25, 8 + (blink ? 0 : 1));
+      R(1,28,5,3,1); R(2,27,3,1,1);                                     // 洗濯物の山
+      canDown(8,31); canDown(22,31); pizza(28,31); canDown(40,31);
+    }
+  }
 }
 
 // ───────── 音 ─────────
@@ -388,14 +483,9 @@ function drawTally(){
 function drawResult(){
   const t = tierOf(score), tier = TIERS[t];
   txtC("― しんだんけっか ―", 8, 14, 1, true);
-  ojisan(t, 26, 34, 5);
-  txtC("マダオ度", 40, 14, 0, true, 220);
-  setFont(16);
-  { // 右側に大きな数字
-    const s = score + "%"; octx.font = "bold 26px " + FONT; const w = Math.ceil(octx.measureText(s).width) + 2;
-    off.width = w; off.height = 30; octx.font = "bold 26px " + FONT; octx.textBaseline = "top"; octx.fillStyle = C[0]; octx.fillText(s, 1, 1);
-    ctx.imageSmoothingEnabled = false; ctx.drawImage(off, Math.round(220 - w), 62, w*2, 60);
-  }
+  scene(stageOf(score), 10, 30, 3);
+  txtC("マダオ度", 44, 14, 0, true, 242);
+  bigAt(score + "%", 242, 66, 26, 2);
   box(8, 138, 304, 32, 0); ctx.fillStyle = C[0]; ctx.fillRect(8,138,304,32);
   txtC("【" + tier.name + "】", 146, 16, 3, true);
   box(8, 174, 304, 90);
@@ -427,6 +517,7 @@ function render(){
   ctx.fillStyle = C[3]; ctx.fillRect(0,0,W,H);
   ({title:drawTitle, quiz:drawQuiz, tally:drawTally, result:drawResult, detail:drawDetail})[state]();
   quantize();
+  syncShare();
 }
 setInterval(() => {
   frame++;
@@ -437,9 +528,75 @@ setInterval(() => {
   render();
 }, 110);
 
+// ───────── けっかの共有 ─────────
+const SHARE_URL = "https://eves1990.github.io/madao-shindan/";
+const $ = id => document.getElementById(id);
+let cardCanvas = null, shareOn = false;
+function makeCard(){ // 1080x1080 の共有用画像（360x360 のドット絵を3倍に拡大）
+  const keep = [ctx, W, H, frame], c = document.createElement("canvas");
+  c.width = c.height = 360;
+  ctx = c.getContext("2d", {willReadFrequently:true}); ctx.textBaseline = "top"; W = H = 360; frame = 0;
+  const name = $("nm").value.trim(), tier = TIERS[tierOf(score)];
+  ctx.fillStyle = C[3]; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = C[0]; ctx.fillRect(0,0,W,36);
+  txt("マダオ（大人）診断", 12, 10, 16, 3, true);
+  setFont(13, true);
+  { const bw = Math.ceil(ctx.measureText("遊びの診断です").width) + 16;
+    ctx.fillStyle = C[3]; ctx.fillRect(W - 10 - bw, 8, bw, 20); txt("遊びの診断です", W - 10 - bw + 8, 12, 13, 0, true); }
+  txtC((name ? name + "さんの" : "わたしの") + "マダオ度は", 46, 14, 0, true);
+  scene(stageOf(score), 12, 68, 4);
+  txtC("マダオ度", 100, 14, 0, true, 290);
+  bigAt(score + "%", 290, 124, 26, 2);
+  ctx.fillStyle = C[0]; ctx.fillRect(12,214,336,32);
+  txtC("【" + tier.name + "】", 222, 16, 3, true);
+  box(12, 252, 336, 76);
+  wrap(resultMsg, 308, 14).slice(0,3).forEach((l, i) => txt(l, 26, 263 + i*18, 14, 0));
+  txtC("eves1990.github.io/madao-shindan", 336, 13, 1, true);
+  quantize();
+  [ctx, W, H, frame] = keep;
+  const out = document.createElement("canvas"); out.width = out.height = 1080;
+  const o = out.getContext("2d"); o.imageSmoothingEnabled = false; o.drawImage(c, 0, 0, 1080, 1080);
+  return out;
+}
+function resultLine(withName){
+  const name = $("nm").value.trim();
+  return (withName && name ? name + "さんは" : "") + "マダオ度" + score + "%【" + TIERS[tierOf(score)].name + "】でした。 #マダオ診断";
+}
+function refreshCard(){
+  cardCanvas = makeCard();
+  $("card").src = cardCanvas.toDataURL("image/png");
+  // 名前は投稿リンクに入れない（個人情報をURLに載せないため）
+  $("bX").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(resultLine(false)) + "&url=" + encodeURIComponent(SHARE_URL);
+}
+function syncShare(){
+  const on = state === "result" || state === "detail";
+  if (on === shareOn) return;
+  shareOn = on; $("share").hidden = !on;
+  if (on){ $("msg").textContent = "スマホは画像の長押しでも保存できます"; refreshCard(); }
+}
+const cardBlob = () => new Promise(res => cardCanvas.toBlob(res, "image/png"));
+$("nm").addEventListener("input", refreshCard);
+$("bSave").addEventListener("click", async () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await cardBlob()); a.download = "madao-shindan.png";
+  document.body.appendChild(a); a.click(); a.remove();
+  $("msg").textContent = "画像を保存しました";
+});
+$("bShare").addEventListener("click", async () => {
+  const text = resultLine(true);
+  try {
+    const file = new File([await cardBlob()], "madao-shindan.png", {type:"image/png"});
+    if (navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], text, url: SHARE_URL});
+    else if (navigator.share) await navigator.share({text, url: SHARE_URL});
+    else { await navigator.clipboard.writeText(text + " " + SHARE_URL); $("msg").textContent = "結果の文章とリンクをコピーしました"; }
+  } catch (e) {
+    if (e && e.name !== "AbortError") $("msg").textContent = "共有できませんでした。「画像を保存」をお使いください";
+  }
+});
+
 // ───────── 入力 ─────────
 const KEYS = {ArrowLeft:"left", ArrowUp:"left", ArrowRight:"right", ArrowDown:"right", z:"a", Z:"a", Enter:"a", " ":"a", x:"b", X:"b", Backspace:"b", Escape:"b", m:"sound", M:"sound"};
-addEventListener("keydown", e => { const k = KEYS[e.key]; if (k){ e.preventDefault(); press(k); } });
+addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; const k = KEYS[e.key]; if (k){ e.preventDefault(); press(k); } });
 document.querySelectorAll("[data-k]").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); press(b.dataset.k); }));
 cv.addEventListener("pointerdown", e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
