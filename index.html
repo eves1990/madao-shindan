@@ -3,19 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>マダオ（大人）診断｜まるでダメな大人度がわかる無料のドット絵診断ゲーム</title>
+<title>マダオ診断｜まるでダメな大人度がわかる無料のドット絵診断ゲーム</title>
 <meta name="description" content="「まるでダメな大人」度をはかる無料のジョーク診断ゲーム。100問からランダムに出る20問に「はい／いいえ」で答えると、あなたのマダオ度（％）と10段階の称号がわかります。レトロな携帯ゲーム機風のドット絵。登録不要・スマホ対応、結果は画像で共有できます。">
 <link rel="canonical" href="https://eves1990.github.io/madao-shindan/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:site_name" content="マダオ（大人）診断">
-<meta property="og:title" content="マダオ（大人）診断｜まるでダメな大人度がわかる無料のドット絵診断ゲーム">
+<meta property="og:site_name" content="マダオ診断">
+<meta property="og:title" content="マダオ診断｜まるでダメな大人度がわかる無料のドット絵診断ゲーム">
 <meta property="og:description" content="20問に答えるだけで、あなたのマダオ度（％）と称号がわかるジョーク診断。レトロな携帯ゲーム機風のドット絵で、結果は画像で共有できます。">
 <meta property="og:url" content="https://eves1990.github.io/madao-shindan/">
 <meta name="twitter:card" content="summary">
 <meta name="google-site-verification" content="MhaR8PyGJZyeO3sO-d98M3LHZa1OXKUyZT4Hf7FYTO4" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"マダオ（大人）診断","url":"https://eves1990.github.io/madao-shindan/","description":"「まるでダメな大人」度をはかる無料のジョーク診断ゲーム。100問からランダムに出る20問に答えると、マダオ度（％）と10段階の称号がわかります。","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":"ja","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"}}
+{"@context":"https://schema.org","@type":"WebApplication","name":"マダオ診断","url":"https://eves1990.github.io/madao-shindan/","description":"「まるでダメな大人」度をはかる無料のジョーク診断ゲーム。100問からランダムに出る20問に答えると、マダオ度（％）と10段階の称号がわかります。","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":"ja","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"}}
 </script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -96,7 +96,7 @@
   </div>
 </div>
 <div class="about">
-  <h1>マダオ（大人）診断</h1>
+  <h1>マダオ診断</h1>
   <p>「まるでダメな大人」度をはかる、無料のジョーク診断ゲームです。100問の中からランダムに出る20問に「はい／いいえ」で答えると、あなたのマダオ度（％）と10段階の称号がわかります。レトロな携帯ゲーム機風のドット絵で、結果は画像にして共有できます。登録不要、スマホでもパソコンでも遊べます。</p>
 </div>
 </div>
@@ -590,7 +590,7 @@ function makeCard(){ // 1080x1080 の共有用画像（360x360 のドット絵�
   const name = $("nm").value.trim(), tier = TIERS[tierOf(score)];
   ctx.fillStyle = C[3]; ctx.fillRect(0,0,W,H);
   ctx.fillStyle = C[0]; ctx.fillRect(0,0,W,36);
-  txt("マダオ（大人）診断", 12, 10, 16, 3, true);
+  txt("マダオ診断", 12, 10, 16, 3, true);
   setFont(13, true);
   { const bw = Math.ceil(ctx.measureText("遊びの診断です").width) + 16;
     ctx.fillStyle = C[3]; ctx.fillRect(W - 10 - bw, 8, bw, 20); txt("遊びの診断です", W - 10 - bw + 8, 12, 13, 0, true); }
